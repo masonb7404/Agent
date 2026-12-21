@@ -19,9 +19,13 @@ header h1 span{color:var(--red)}
 .bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
 .err{align-self:center;background:#2a0d10;border:1px solid var(--red);color:#ffb3b8;font-size:14px}
 .meta{align-self:flex-start;color:var(--dim);font-size:12px;margin-top:-6px;white-space:pre-wrap}
-.src{align-self:flex-start;max-width:85%;color:var(--dim);font-size:12px;margin-top:-6px;white-space:pre-wrap;word-break:break-all}
-.tog{display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:14px;color:var(--dim);background:var(--panel);border-top:1px solid var(--line)}
-.tog input{width:18px;height:18px}
+.src{align-self:flex-start;max-width:90%;color:var(--dim);font-size:12px;margin-top:-6px;white-space:pre-wrap;word-break:break-all}
+.work{align-self:flex-start;max-width:92%;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--panel);font-size:13px;color:var(--dim)}
+.work summary{cursor:pointer}
+.workbody{white-space:pre-wrap;margin-top:8px;word-break:break-word}
+.tog{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;font-size:14px;color:var(--dim);background:var(--panel);border-top:1px solid var(--line)}
+.tog select{flex:1;min-width:180px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:15px}
+#useLine{font-size:12px;color:var(--dim)}
 form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--panel);padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #in{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:22px;padding:12px 16px;font-size:16px;outline:none}
 #in:focus{border-color:var(--red)}
@@ -35,6 +39,8 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 #settings details{border:1px solid var(--line);border-radius:12px;margin-top:14px;padding:2px 12px 12px}
 #settings summary{padding:10px 0;font-size:15px}
 .hint{font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.4}
+.out{font-size:13px;color:var(--dim);white-space:pre-wrap;margin-top:8px}
+.mini{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--text);font-size:15px;margin-top:8px}
 .bar{position:sticky;bottom:-18px;background:var(--panel);padding-top:10px;margin-top:10px}
 #test{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--text);font-size:16px}
 #save{margin-top:8px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--red);color:#fff;font-size:16px}
@@ -43,7 +49,14 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 <body>
 <header><h1>AGENT<span>.</span></h1><button id="gear">Settings</button></header>
 <div id="log"></div>
-<label class="tog"><input type="checkbox" id="srch"> Search the web for each message</label>
+<div class="tog">
+<select id="mode">
+<option value="chat">Chat only (no search)</option>
+<option value="quick">Quick web search</option>
+<option value="research">Research (deep, uses more requests)</option>
+</select>
+<span id="useLine"></span>
+</div>
 <form id="form">
 <button type="button" id="mic" class="round">&#127908;</button>
 <input id="in" placeholder="Message" autocomplete="off">
@@ -52,7 +65,14 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 <div id="settings"><div class="card">
 <b>Settings</b>
 
-<details open><summary>Models (tried in this order)</summary>
+<details open><summary>Import keys from your notepad</summary>
+<p class="hint">Paste your whole notepad here. Each line is read and filed into the right box, using the name you wrote and the shape of the key. Lines it cannot place are skipped and listed, never guessed. The pasted text is cleared afterwards and key values are never shown back.</p>
+<textarea id="paste" placeholder="Tavily - tvly-...&#10;Groq gsk_...&#10;Exa: ..."></textarea>
+<button class="mini" id="imp">Import keys</button>
+<div class="out" id="impOut"></div>
+</details>
+
+<details><summary>Models (tried in this order)</summary>
 <label>Gemini key</label><input id="kG" type="password">
 <label>Gemini model</label><input id="mG">
 <label>Cerebras key</label><input id="kC" type="password">
@@ -64,23 +84,33 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 <label>Cloudflare Workers AI key</label><input id="kF" type="password">
 <label>Cloudflare account ID</label><input id="aF">
 <label>Cloudflare model</label><input id="mF">
-<p class="hint">Cloudflare needs both the key and the account ID. It may refuse calls from a web page, in which case Test will say so. A provider with no key is skipped. If a provider hits its limit, it is skipped for 10 minutes.</p>
+<p class="hint">A provider with no key is skipped. If one fails or hits a limit it is skipped for a few minutes.</p>
 </details>
 
-<details open><summary>Search (tried in this order)</summary>
-<label>Search Worker address</label><input id="wU" placeholder="agentp.yourname.workers.dev">
+<details><summary>Search (tried in this order)</summary>
+<label>Search Worker address</label><input id="wU" placeholder="yourname.workers.dev">
 <label>Search Worker password</label><input id="wP" type="password">
-<p class="hint">Tavily, Exa and SerpApi go through your Worker, because they block calls made straight from a web page. Serper does not need it.</p>
+<p class="hint">Tavily, Exa and SerpApi go through your Worker. Serper does not need it.</p>
 <label>Tavily key</label><input id="kT" type="password">
 <label>Exa key</label><input id="kE" type="password">
 <label>SerpApi key</label><input id="kP" type="password">
 <label>Serper key (last resort)</label><input id="kS" type="password">
 <label>Diffbot key (saved, not connected yet)</label><input id="kD" type="password">
-<p class="hint">Turn on "Search the web" under the chat to use these. Each message with search on costs one search. If a service runs out, the next one is tried.</p>
+</details>
+
+<details><summary>Usage and limits</summary>
+<label>Max model calls per day</label><input id="capM" inputmode="numeric">
+<label>Max searches per day</label><input id="capS" inputmode="numeric">
+<label>Max searches in one Research run</label><input id="mxS" inputmode="numeric">
+<div class="out" id="useOut"></div>
+<button class="mini" id="resetUse">Reset today's counters</button>
+<p class="hint">Counts are for this device only, so they are an estimate of your free allowance, not the provider's own figure. A Research run uses about 5 model calls and up to your search limit. When a cap is reached, Agent stops instead of spending more.</p>
 </details>
 
 <details><summary>Standing instructions</summary>
 <label>How should I act?</label><textarea id="sys"></textarea>
+<button class="mini" id="resetSys">Use the new default instructions</button>
+<p class="hint">This is your personality. The Research method itself (plan, search, check gaps, draft, critic, revise) is built into the app.</p>
 </details>
 
 <div class="bar">
@@ -91,13 +121,23 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 <script>
 const $=id=>document.getElementById(id);
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
-const DEFAULTS={mG:'gemini-3.8-flash',mC:'gpt-oss-120b',mQ:'openai/gpt-oss-20b',mO:'openrouter/free',mF:'@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-sys:'Be direct and blunt. Do not flatter me. Disagree when I am wrong. Name your sources when you give researched information, and say clearly when you are unsure.'};
-const FIELDS=['kG','mG','kC','mC','kQ','mQ','kO','mO','kF','aF','mF','wU','wP','kT','kE','kP','kS','kD','sys'];
+const SET=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+const OLD_SYS='Be direct and blunt. Do not flatter me. Disagree when I am wrong. Name your sources when you give researched information, and say clearly when you are unsure.';
+const NEW_SYS='Be direct and blunt. Do not flatter me. Disagree when I am wrong and say why. '+
+'Name your sources whenever you give researched or factual information, prefer primary and academic sources over blogs, and say when a source is weak. '+
+'Separate what a source says from your own inference. Say clearly when you are unsure or when sources disagree. '+
+'You may offer your own hunches and patterns you notice, but label them as hunches and say what evidence would confirm or kill them. Never present speculation as fact. '+
+'Do not invent sources, quotes or numbers.';
+const DEFAULTS={mG:'gemini-3.8-flash',mC:'gpt-oss-120b',mQ:'openai/gpt-oss-20b',mO:'openrouter/free',mF:'@cf/meta/llama-3.3-70b-instruct-fp8-fast',sys:NEW_SYS,capM:'100',capS:'40',mxS:'6'};
+if(LS('sys')===OLD_SYS)SET('sys',NEW_SYS);
+const FIELDS=['kG','mG','kC','mC','kQ','mQ','kO','mO','kF','aF','mF','wU','wP','kT','kE','kP','kS','kD','capM','capS','mxS','sys'];
+const BLANK=k=>k.charAt(0)==='k'||k==='aF'||k==='wU'||k==='wP';
 function cfg(k){return LS(k)||DEFAULTS[k]||''}
 let history=[];
 const cool={},scool={};
 const log=$('log');
+const short=e=>String((e&&e.message)||e).split('\n')[0].slice(0,160);
 function add(cls,text){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function meta(t,cls){const d=document.createElement('div');d.className=cls||'meta';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight}
 function explain(name,e){
@@ -105,18 +145,152 @@ function explain(name,e){
   return e.message||String(e);
 }
 
-// settings
-function saveAll(){FIELDS.forEach(k=>{try{localStorage.setItem(k,$(k).value.trim())}catch(e){}})}
-$('gear').onclick=()=>{FIELDS.forEach(k=>$(k).value=LS(k)||((k.charAt(0)==='k'||k==='aF'||k==='wU'||k==='wP')?'':(DEFAULTS[k]||'')));$('settings').style.display='flex'};
-$('save').onclick=()=>{saveAll();$('settings').style.display='none'};
-$('srch').checked=LS('srchOn')==='1';
-$('srch').onchange=()=>{try{localStorage.setItem('srchOn',$('srch').checked?'1':'')}catch(e){}};
+// ---------- usage counters and hard caps (this device only) ----------
+const today=()=>new Date().toLocaleDateString('en-CA');
+function loadU(){
+  let u={};try{u=JSON.parse(LS('usage')||'{}')}catch(e){}
+  if(u.day!==today()){u.day=today();u.m=0;u.s=0}
+  if(u.mon!==today().slice(0,7)){u.mon=today().slice(0,7);u.ms={}}
+  u.ms=u.ms||{};u.life=u.life||{};u.m=u.m||0;u.s=u.s||0;return u;
+}
+const capM=()=>parseInt(LS('capM'))||100;
+const capS=()=>parseInt(LS('capS'))||40;
+function useText(){const u=loadU();return 'Today: '+u.m+'/'+capM()+' model calls, '+u.s+'/'+capS()+' searches.'}
+function showUse(){
+  $('useLine').textContent=useText();
+  const u=loadU();
+  const ap={Tavily:'about 1000 a month',Exa:'about 2500 a month',SerpApi:'about 250 a month'};
+  let t=useText()+'\nThis month by service (allowances are approximate and may have changed):';
+  ['Tavily','Exa','SerpApi'].forEach(n=>t+='\n  '+n+': '+(u.ms[n]||0)+' ('+ap[n]+')');
+  t+='\n  Serper: '+(u.life.Serper||0)+' used in total (about 2500 once, never refills)';
+  $('useOut').textContent=t;
+}
+function mark(kind,name){
+  const u=loadU();
+  if(kind==='m')u.m++;else{u.s++;u.ms[name]=(u.ms[name]||0)+1;u.life[name]=(u.life[name]||0)+1}
+  SET('usage',JSON.stringify(u));showUse();
+}
+function room(kind){const u=loadU();return kind==='m'?capM()-u.m:capS()-u.s}
+function capError(kind){
+  const e=new Error('Daily '+(kind==='m'?'model-call':'search')+' cap reached ('+(kind==='m'?capM():capS())+'). Raise it in Settings under Usage and limits, or wait until tomorrow.');
+  e.cap=true;return e;
+}
 
-// model providers. each returns text, calls onChunk for streaming when it can, throws on failure
-async function callGemini(msgs,onChunk){
+// ---------- settings ----------
+function fillSettings(){FIELDS.forEach(k=>$(k).value=LS(k)||(BLANK(k)?'':(DEFAULTS[k]||'')));showUse()}
+function saveAll(){FIELDS.forEach(k=>SET(k,$(k).value.trim()));clearFirstRun();showUse()}
+$('gear').onclick=()=>{fillSettings();$('settings').style.display='flex'};
+$('save').onclick=()=>{saveAll();$('settings').style.display='none'};
+$('resetSys').onclick=()=>{$('sys').value=NEW_SYS};
+$('resetUse').onclick=()=>{const u=loadU();u.m=0;u.s=0;SET('usage',JSON.stringify(u));showUse()};
+$('mode').value=LS('mode')||'chat';
+$('mode').onchange=()=>SET('mode',$('mode').value);
+
+// ---------- key import ----------
+const SVC={
+ kT:{n:'Tavily',a:['tavily','tvly']},kE:{n:'Exa',a:['exa']},kP:{n:'SerpApi',a:['serpapi','serp api']},kS:{n:'Serper',a:['serper']},
+ kD:{n:'Diffbot',a:['diffbot']},kQ:{n:'Groq',a:['groq']},kG:{n:'Gemini',a:['gemini','google ai','aistudio','ai studio']},
+ kC:{n:'Cerebras',a:['cerebras']},kO:{n:'OpenRouter',a:['openrouter','open router']},kF:{n:'Cloudflare token',a:['cloudflare','cloud flare']}
+};
+const STRONG=[[/^gsk_/,'kQ'],[/^AIza/,'kG'],[/^tvly-/,'kT'],[/^csk-/,'kC'],[/^sk-or-/,'kO'],
+ [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,'kE'],[/^[0-9a-f]{64}$/i,'kP']];
+function shapeOf(t){
+  for(const [re,s] of STRONG)if(re.test(t))return {svc:s,strong:true};
+  if(/^[0-9a-f]{40}$/i.test(t))return {svc:'kS',strong:false};
+  if(/^[0-9a-f]{32}$/i.test(t))return {svc:'amb',strong:false};
+  return null;
+}
+const cleanTok=t=>t.replace(/^["'`(\[<]+/,'').replace(/["'`)\]>.,;]+$/,'');
+function labelIn(text){
+  const l=' '+text.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+  for(const k of Object.keys(SVC))for(const a of SVC[k].a)if(l.indexOf(' '+a+' ')>=0)return k;
+  return null;
+}
+function parseKeys(text){
+  const found={},notes=[],skipped=[];
+  let pending=null;
+  const lines=String(text||'').split(/\r?\n/);
+  lines.forEach((raw,i)=>{
+    const line=raw.trim();const no=i+1;
+    if(!line){return}
+    // Worker address
+    if(/workers\.dev/i.test(line)){
+      const t=line.split(/[\s,;]+/).map(cleanTok).find(x=>/workers\.dev/i.test(x));
+      if(t){found.wU=t.replace(/^https?:\/\//i,'').replace(/\/+$/,'');pending=null;return}
+    }
+    const toks=line.split(/[\s:=,;]+/).map(cleanTok).filter(Boolean);
+    // Worker password
+    const plain=' '+line.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+    if(/ pass(word)? /.test(plain)&&!/ (wifi|email|github) /.test(plain)){
+      const words=/^(worker|search|password|pass|is|the|my|cloudflare|agent|-|–|—)$/i;
+      const v=toks.filter(t=>!words.test(t)&&t.length>=6).pop();
+      if(v){found.wP=v;pending=null;return}
+      skipped.push('Line '+no+': looks like a password label but no value found.');pending=null;return;
+    }
+    const isCand=t=>t.length>=20&&/^[A-Za-z0-9_\-.\/+=]+$/.test(t)&&!/^https?:/i.test(t);
+    let cands=toks.filter(isCand);
+    let label=null;
+    // label glued to key, like groq-gsk_xxx
+    cands=cands.map(t=>{
+      for(const k of Object.keys(SVC))for(const a of SVC[k].a){
+        if(a==='tvly'||a==='exa'&&false)continue;
+        const m=t.toLowerCase().startsWith(a+'-')||t.toLowerCase().startsWith(a+'_');
+        if(m&&t.length-a.length-1>=20&&!shapeOf(t)){label=label||k;return t.slice(a.length+1)}
+      }
+      return t;
+    });
+    const labelText=toks.filter(t=>!isCand(t)).join(' ');
+    const lab=label||labelIn(labelText);
+    const isCF=lab==='kF'||/ cloudflare /.test(plain)||/ cf /.test(plain);
+    if(!cands.length){
+      if(lab||/ account /.test(plain)&&isCF){pending=lab||'kF'}else{skipped.push('Line '+no+': nothing that looks like a key, ignored.');pending=null}
+      return;
+    }
+    const uniq=Array.from(new Set(cands));
+    if(uniq.length>1){skipped.push('Line '+no+': more than one key on the same line, skipped. Put each key on its own line.');pending=null;return}
+    const key=uniq[0];
+    let L=lab||pending;pending=null;
+    const sh=shapeOf(key);
+    let svc=null;
+    if(/ account /.test(plain)&&isCF||(L==='kF'&&sh&&sh.svc==='amb')){
+      if(/^[0-9a-f]{32}$/i.test(key)){found.aF=key;return}
+      skipped.push('Line '+no+': labelled as a Cloudflare account ID but it is not 32 letters and numbers, skipped.');return;
+    }
+    if(L&&sh&&sh.strong&&sh.svc!==L){
+      skipped.push('Line '+no+': the name says '+SVC[L].n+' but the key looks like '+SVC[sh.svc].n+', skipped. Check it.');return;
+    }
+    if(L)svc=L;
+    else if(sh&&sh.svc==='amb'){skipped.push('Line '+no+': a 32-character code with no name, so I cannot tell if it is Diffbot or a Cloudflare account ID. Put the name next to it.');return}
+    else if(sh){svc=sh.svc;if(!sh.strong)notes.push('Line '+no+': filed as '+SVC[sh.svc].n+' from the key\'s shape only.')}
+    else{skipped.push('Line '+no+': could not tell which service this key is for. Put the name next to it.');return}
+    if(found[svc])notes.push(SVC[svc].n+' appeared more than once, kept the last one.');
+    found[svc]=key;
+  });
+  return {found,notes,skipped};
+}
+function importKeys(){
+  const r=parseKeys($('paste').value);
+  const names={wU:'Search Worker address',wP:'Search Worker password',aF:'Cloudflare account ID'};
+  const done=[];
+  Object.keys(r.found).forEach(k=>{
+    SET(k,r.found[k]);
+    const nm=names[k]||SVC[k].n;
+    const v=r.found[k];
+    done.push('Filed '+nm+(k==='wU'?' ('+v+')':' (ends '+v.slice(-4)+')'));
+  });
+  let t=done.length?done.join('\n'):'Nothing was filed.';
+  if(r.notes.length)t+='\n\nNotes:\n'+r.notes.join('\n');
+  if(r.skipped.length)t+='\n\nSkipped:\n'+r.skipped.join('\n');
+  $('impOut').textContent=t;
+  if(done.length){$('paste').value='';fillSettings();clearFirstRun()}
+}
+$('imp').onclick=importKeys;
+
+// ---------- model providers ----------
+async function callGemini(msgs,onChunk,sys){
   const key=LS('kG');if(!key)throw new Error('no Gemini key');
   const url='https://generativelanguage.googleapis.com/v1beta/models/'+cfg('mG')+':streamGenerateContent?alt=sse';
-  const body={systemInstruction:{parts:[{text:cfg('sys')}]},contents:msgs.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}))};
+  const body={systemInstruction:{parts:[{text:sys||cfg('sys')}]},contents:msgs.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}))};
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!r.ok){const e=new Error('Gemini '+r.status+' '+(await r.text()).slice(0,160));e.status=r.status;throw e}
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',full='';
@@ -130,29 +304,53 @@ async function callGemini(msgs,onChunk){
   if(!full.trim())throw new Error('Gemini returned an empty reply');
   return full;
 }
-async function callOpenAIStyle(name,url,key,model,msgs,extraHeaders){
+async function callOpenAIStyle(name,url,key,model,msgs,sys){
   if(!key)throw new Error('no '+name+' key');
-  const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+key},extraHeaders||{}),
-    body:JSON.stringify({model:model,messages:[{role:'system',content:cfg('sys')}].concat(msgs)})});
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+    body:JSON.stringify({model:model,messages:[{role:'system',content:sys||cfg('sys')}].concat(msgs)})});
   if(!r.ok){const e=new Error(name+' '+r.status+' '+(await r.text()).slice(0,160));e.status=r.status;throw e}
   const j=await r.json();
   const t=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
   if(!t||!t.trim())throw new Error(name+' returned an empty reply');
   return t;
 }
-function oa(name,url,kk,mk){return async(m,cb)=>{const t=await callOpenAIStyle(name,url,LS(kk),cfg(mk),m);cb(t);return t}}
+function oa(name,urlf,kk,mk){return async(m,cb,sys)=>{const t=await callOpenAIStyle(name,typeof urlf==='function'?urlf():urlf,LS(kk),cfg(mk),m,sys);cb(t);return t}}
 const providers=[
- {name:'Gemini',has:()=>!!LS('kG'),run:(m,cb)=>callGemini(m,cb)},
+ {name:'Gemini',has:()=>!!LS('kG'),run:(m,cb,sys)=>callGemini(m,cb,sys)},
  {name:'Cerebras',has:()=>!!LS('kC'),run:oa('Cerebras','https://api.cerebras.ai/v1/chat/completions','kC','mC')},
  {name:'Groq',has:()=>!!LS('kQ'),run:oa('Groq','https://api.groq.com/openai/v1/chat/completions','kQ','mQ')},
  {name:'OpenRouter',has:()=>!!LS('kO'),run:oa('OpenRouter','https://openrouter.ai/api/v1/chat/completions','kO','mO')},
- {name:'Cloudflare',has:()=>!!(LS('kF')&&LS('aF')),run:(m,cb)=>oa('Cloudflare','https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(LS('aF'))+'/ai/v1/chat/completions','kF','mF')(m,cb)}
+ {name:'Cloudflare',has:()=>!!(LS('kF')&&LS('aF')),run:oa('Cloudflare',()=>'https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(LS('aF'))+'/ai/v1/chat/completions','kF','mF')}
 ];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-// search providers. each returns a list of {title,url,text}, throws on failure
+// one place that tries the providers in order, with cooldowns, caps and usage counting
+async function generate(o){
+  if(room('m')<=0)throw capError('m');
+  let list=providers.filter(p=>p.has()&&(cool[p.name]||0)<Date.now());
+  if(o.avoid)list=list.filter(p=>p.name!==o.avoid).concat(list.filter(p=>p.name===o.avoid));
+  if(!list.length)throw new Error('No model available. Either no key is saved, or every provider is cooling down after an error. Wait a couple of minutes or add another key.');
+  const problems=[];
+  for(const p of list){
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const out=await p.run(o.messages,o.onChunk||(()=>{}),o.system);
+        mark('m');
+        return {text:out,provider:p.name,problems:problems};
+      }catch(e){
+        if(attempt===0&&(e.status===429||e.status>=500)){await sleep(1500);continue}
+        problems.push(explain(p.name,e));
+        const mins=e.status>=500?2:(e.status===429||e.status===402)?10:5;
+        cool[p.name]=Date.now()+mins*60*1000;
+        break;
+      }
+    }
+  }
+  const err=new Error('Every provider failed.\n'+problems.join('\n'));err.problems=problems;throw err;
+}
+
+// ---------- search ----------
 async function chk(name,r){if(!r.ok){const e=new Error(name+' '+r.status+' '+(await r.text()).slice(0,120));e.status=r.status;throw e}}
-// Tavily, Exa and SerpApi are called through the user's Cloudflare Worker (they block direct calls from a web page)
 async function viaWorker(name,service,key,q){
   const raw=LS('wU').replace(/\/+$/,'');
   if(!raw)throw new Error(name+': no Search Worker address saved in Settings');
@@ -187,8 +385,10 @@ async function doSearch(q){
   for(const s of searchers){
     if(!LS(s.kk))continue;
     if((scool[s.name]||0)>Date.now())continue;
+    if(room('s')<=0){problems.push('daily search cap reached');break}
     try{
       const res=await s.run(q);
+      mark('s',s.name);
       if(res.length)return {name:s.name,res:res,problems:problems};
       problems.push(s.name+' returned nothing');
     }catch(e){
@@ -203,9 +403,10 @@ function buildPrompt(q,res){
     res.map((r,i)=>'['+(i+1)+'] '+(r.title||'')+'\n'+(r.url||'')+'\n'+String(r.text||'').slice(0,1200)).join('\n\n');
 }
 
-async function ask(text){
+// ---------- plain chat and quick search ----------
+async function plainAsk(text,withSearch){
   let sent=text;
-  if($('srch').checked){
+  if(withSearch){
     const s=await doSearch(text);
     if(s.res.length){
       sent=buildPrompt(text,s.res);
@@ -219,46 +420,186 @@ async function ask(text){
   history.push({role:'user',content:text});
   const callMsgs=history.slice(0,-1).concat([{role:'user',content:sent}]);
   const bubble=add('bot','...');
-  const problems=[];
-  const active=providers.filter(p=>p.has()&&(cool[p.name]||0)<Date.now());
-  if(!active.length){
+  try{
+    const r=await generate({system:cfg('sys'),messages:callMsgs,onChunk:t=>{bubble.textContent=t;log.scrollTop=log.scrollHeight}});
+    bubble.textContent=r.text;
+    history.push({role:'assistant',content:r.text});
+    meta(r.problems.length?'Answered by '+r.provider+' after: '+r.problems.join(' | '):'via '+r.provider);
+  }catch(e){
     bubble.remove();history.pop();
-    add('err','No model available. Either no key is saved, or every provider with a key is cooling down after a limit. Wait a few minutes or add another key in Settings.');
-    return;
+    add('err',e.message||String(e));
   }
-  for(const p of active){
-    for(let attempt=0;attempt<2;attempt++){
-      try{
-        const out=await p.run(callMsgs,t=>{bubble.textContent=t;log.scrollTop=log.scrollHeight});
-        history.push({role:'assistant',content:out});
-        if(problems.length)meta('Answered by '+p.name+' after: '+problems.join(' | '));else meta('via '+p.name);
-        return;
-      }catch(e){
-        if(attempt===0&&(e.status===429||e.status>=500)){await sleep(1500);continue}
-        problems.push(explain(p.name,e));
-        if(e.status===429||e.status===402)cool[p.name]=Date.now()+10*60*1000;
-        break;
-      }
-    }
-  }
-  bubble.remove();history.pop();
-  add('err','Every provider failed.\n'+problems.join('\n'));
 }
 
+// ---------- research mode ----------
+const PLAN_SYS=(n,date)=>'You plan web research for a careful analyst. Return ONLY a JSON object, no other text:\n'+
+'{"restated":"the question in one sentence","assumptions":["up to 3 assumptions the question rests on"],"angles":[{"query":"plain web search string, under 12 words","why":"what this search is for"}]}\n'+
+'Rules: give '+n+' angles (fewer only if the question is trivial). Use different wording and a different angle for each. At least one angle must look for evidence AGAINST the obvious answer. If the question is about whether something is unusual, suspicious or a pattern, include one angle that finds the base rate: how common this is in comparable cases. Prefer primary and academic sources: add words like "study", "filing", "official statistics" to a query when useful. Today is '+date+'; do not put an old year in a query unless the question is about that year.';
+const GAP_SYS=(n)=>'You review the first round of search results for a research question and decide what is missing. Return ONLY a JSON object, no other text:\n'+
+'{"missing":"one or two sentences on what is missing, weak or one-sided","queries":["up to '+n+' new search strings"]}\n'+
+'Rules: queries must fill real gaps, with new wording, and must not repeat earlier queries. If an important claim rests on a single unfamiliar source, include a query that checks who runs that source and what independent sources say about it. If nothing important is missing, return an empty queries array.';
+const DRAFT_RULES='\n\nRESEARCH MODE. Answer only from the numbered sources provided plus clearly labelled reasoning.\n'+
+'- Tag every factual sentence: [D] documented (stated in a source, cite it like [S2]), [I] inferred (your reasoning from sources, say from which), [S] speculative (a hunch). Do not tag chit-chat.\n'+
+'- Never invent a source, quote or number. If the sources do not answer something, say so.\n'+
+'- If an important claim has only one source, write "single source". If sources disagree, report the disagreement, do not average it away.\n'+
+'- If the question is about patterns or something looking odd: say what is odd, give the base rate if the sources give one, offer at least three competing explanations (include a boring one and coincidence), say what evidence would tell them apart, and say which the sources support best. You may add your own hunch, tagged [S].\n'+
+'- Finish with "Confidence: high, medium or low" and the reason; "What would change my mind: ..."; and "Sources used:" with one line each: [S#] name, then a judgement of reliability (strong, mixed or weak) and why. Judge only from what the source shows and its type; write "unknown" when you cannot tell.';
+const CRITIC_SYS='You are a hostile reviewer. You receive a question, numbered sources and a draft answer. Your only job is to find what is wrong with the draft. Check:\n'+
+'1 claims tagged [D] that are not actually in the cited source, or claims with no source that should have one.\n'+
+'2 important claims that rest on only one source.\n'+
+'3 source quality: who is behind each source, and is anything leaning on a weak or self-interested source.\n'+
+'4 hidden assumptions the conclusion depends on.\n'+
+'5 what the evidence would look like if the answer were wrong, and whether that was checked.\n'+
+'6 a competing explanation that fits the same evidence and was missed.\n'+
+'7 disagreements between sources that were smoothed over.\n'+
+'8 confidence that is higher than the evidence supports.\n'+
+'9 the single most likely reason the whole answer is wrong.\n'+
+'Output: first line exactly "VERDICT: ok" or "VERDICT: needs-fixes". Then a numbered list of concrete problems, each quoting the offending sentence. Say nothing about points where the draft is sound. At most 8 items.';
+const REVISE_RULES='\n\nYou are revising your own draft after a hostile review. Fix every problem in the critique that is valid and ignore ones that are wrong. Remove or downgrade claims that are unsupported (to [I] or [S]). Keep the tags, the [S#] citations, the confidence line and the sources list. Return the final answer only, then a short section "Checked:" with 2 to 4 bullets on what you changed or confirmed.';
+
+function parseJSON(t){
+  t=String(t||'').replace(/```json|```/gi,'');
+  const m=t.match(/\{[\s\S]*\}/);if(!m)return null;
+  try{return JSON.parse(m[0])}catch(e){return null}
+}
+function addSources(sources,res,via,query){
+  let n=0;
+  for(const r of res){
+    const key=String(r.url||'').replace(/#.*$/,'').replace(/\/+$/,'').toLowerCase();
+    if(!key||sources.some(s=>s.key===key))continue;
+    sources.push({id:'S'+(sources.length+1),key:key,title:r.title||key,url:r.url,text:String(r.text||'').replace(/\s+/g,' ').slice(0,600),via:via,query:query});n++;
+  }
+  return n;
+}
+const sourceBlock=(sources,lim)=>sources.slice(0,14).map(s=>'['+s.id+'] '+s.title+'\n'+s.url+'\n'+s.text.slice(0,lim||500)).join('\n\n');
+
+async function research(question){
+  if(!searchers.some(s=>LS(s.kk))){add('err','Research mode needs at least one search key. Add one in Settings, or switch to Chat only.');return}
+  if(!providers.some(p=>p.has())){add('err','No model key saved. Add one in Settings.');return}
+  let maxS=Math.max(2,Math.min(12,parseInt(LS('mxS'))||6));
+  maxS=Math.min(maxS,room('s'));
+  if(maxS<2||room('m')<5){add('err','Not enough of today\'s allowance left for a research run. '+useText()+' Raise the caps in Settings under Usage and limits, or use Chat only.');return}
+  meta('Research run: about 5 model calls and up to '+maxS+' searches. '+useText());
+  const t0=Date.now();
+  const det=document.createElement('details');det.className='work';
+  const sm=document.createElement('summary');sm.textContent='Working (tap to open)';
+  const body=document.createElement('div');body.className='workbody';
+  det.appendChild(sm);det.appendChild(body);log.appendChild(det);
+  const note=t=>{body.textContent+=(body.textContent?'\n':'')+t;log.scrollTop=log.scrollHeight};
+  const bubble=add('bot','Planning the research...');
+  let calls=0,searches=0;const by={};
+  const gen=async(o,label)=>{const r=await generate(o);calls++;by[label]=r.provider;return r};
+  const date=today();
+  const ctx=history.slice(-4).map(m=>m.role+': '+m.content.slice(0,500)).join('\n');
+  const q1=Math.min(4,Math.max(1,Math.ceil(maxS*0.65)));
+  const sources=[];
+  const runQueries=async(list,label)=>{
+    let i=0;
+    for(const a of list){
+      if(room('s')<=0){note('Search cap reached, stopping searches.');break}
+      bubble.textContent=label+' '+(++i)+'/'+list.length+': '+a.query;
+      const s=await doSearch(a.query);
+      if(!s.res.length){note('  no results for "'+a.query+'" ('+(s.problems.join(' | ')||'no search service available')+')');continue}
+      searches++;
+      const added=addSources(sources,s.res,s.name,a.query);
+      note('  searched "'+a.query+'" via '+s.name+': '+s.res.length+' results, '+added+' new');
+    }
+  };
+  try{
+    // 1 plan
+    let plan=null;
+    try{
+      const r=await gen({system:PLAN_SYS(q1,date),messages:[{role:'user',content:(ctx?'Conversation so far:\n'+ctx+'\n\n':'')+'Question: '+question}]},'plan');
+      plan=parseJSON(r.text);
+      if(!plan)note('Planner did not return usable JSON, so I will search your question as written.');
+    }catch(e){if(e.cap)throw e;note('Planning failed ('+short(e)+'). Searching your question as written.')}
+    let angles=((plan&&Array.isArray(plan.angles))?plan.angles:[]).map(a=>({query:String((a&&a.query)||a||'').slice(0,200).trim(),why:String((a&&a.why)||'')})).filter(a=>a.query).slice(0,q1);
+    if(!angles.length)angles=[{query:question.slice(0,200),why:'your question as written'}];
+    note('PLAN'+(by.plan?' (by '+by.plan+')':''));
+    if(plan&&plan.restated)note('Question understood as: '+plan.restated);
+    if(plan&&Array.isArray(plan.assumptions)&&plan.assumptions.length)note('Assumptions it rests on: '+plan.assumptions.join('; '));
+    angles.forEach((a,i)=>note((i+1)+'. '+a.query+(a.why?'  ('+a.why+')':'')));
+    // 2 first round of searches
+    note('\nROUND 1 SEARCHES');
+    await runQueries(angles,'Searching');
+    if(!sources.length)throw new Error('The searches returned nothing usable, so I will not guess an answer. Try again, or check the search keys with Test my keys.');
+    // 3 gap check and second round
+    const gapBudget=maxS-searches;
+    if(gapBudget>0&&room('s')>0&&room('m')>=3){
+      bubble.textContent='Checking what is missing...';
+      try{
+        const digest=sources.slice(0,14).map(s=>'['+s.id+'] '+s.title+' - '+s.url+' - '+s.text.slice(0,160)).join('\n');
+        const r=await gen({system:GAP_SYS(Math.min(2,gapBudget)),messages:[{role:'user',content:'Question: '+question+'\nSearches already run: '+angles.map(a=>a.query).join(' | ')+'\n\nResults so far:\n'+digest}]},'gap');
+        const g=parseJSON(r.text);
+        note('\nGAP CHECK (by '+r.provider+')');
+        if(g&&g.missing)note('Missing or weak: '+g.missing);
+        const gq=((g&&Array.isArray(g.queries))?g.queries:[]).map(x=>String(x||'').slice(0,200).trim()).filter(Boolean).slice(0,Math.min(2,gapBudget));
+        if(gq.length){note('ROUND 2 SEARCHES');await runQueries(gq.map(x=>({query:x})),'Filling gaps')}
+        else note('Nothing important missing, no second round.');
+      }catch(e){if(e.cap)throw e;note('\nGap check skipped ('+short(e)+').')}
+    }
+    note('\nSOURCES COLLECTED: '+sources.length);
+    sources.slice(0,14).forEach(s=>note('['+s.id+'] '+s.title+' - '+s.url));
+    // 4 draft
+    bubble.textContent='Drafting from '+Math.min(14,sources.length)+' sources...';
+    const block=sourceBlock(sources);
+    const dr=await gen({system:cfg('sys')+DRAFT_RULES,messages:[{role:'user',content:'Question: '+question+'\n\nSources:\n'+block}]},'draft');
+    let final=dr.text;
+    // 5 critic, preferably a different provider from the drafter
+    let critique=null;
+    bubble.textContent='Attacking the draft...';
+    try{
+      const cr=await gen({system:CRITIC_SYS,avoid:dr.provider,messages:[{role:'user',content:'Question: '+question+'\n\nSources:\n'+block+'\n\nDraft answer:\n'+dr.text}]},'critic');
+      critique=cr.text;
+      note('\nCRITIC (by '+cr.provider+')\n'+critique);
+    }catch(e){if(e.cap)throw e;note('\nCritic pass failed ('+short(e)+'), so this answer was not independently checked.')}
+    // 6 revise, unless the critic found nothing
+    const clean=critique&&/verdict:\s*ok/i.test(critique.slice(0,60))&&!/\n\s*1[.)]/.test(critique);
+    if(critique&&!clean){
+      bubble.textContent='';
+      try{
+        const rv=await gen({system:cfg('sys')+REVISE_RULES,onChunk:t=>{bubble.textContent=t;log.scrollTop=log.scrollHeight},
+          messages:[{role:'user',content:'Question: '+question+'\n\nSources:\n'+block+'\n\nYour draft:\n'+dr.text+'\n\nCritique:\n'+critique}]},'final');
+        final=rv.text;
+      }catch(e){if(e.cap)throw e;note('Revision failed ('+short(e)+'), showing the unrevised draft.');final=dr.text+'\n\n[The critic found problems but the revision step failed. Read this draft with care.]'}
+    }else if(clean){note('The critic found nothing to fix, so no revision was needed.')}
+    else{final=dr.text+'\n\n[This answer was not independently checked, because the critic pass failed.]'}
+    bubble.textContent=final;
+    history.push({role:'user',content:question});history.push({role:'assistant',content:final});
+    const cited=sources.filter(s=>new RegExp('\\b'+s.id+'\\b').test(final));
+    const show=cited.length?cited:sources.slice(0,14);
+    sm.textContent='Working: '+searches+' searches, '+sources.length+' sources, '+calls+' model calls (tap to open)';
+    meta('Research done in '+Math.round((Date.now()-t0)/1000)+'s. '+Object.keys(by).map(k=>k+': '+by[k]).join(', ')+'. '+calls+' model calls, '+searches+' searches. '+useText());
+    meta(show.map(s=>'['+s.id+'] '+s.title+'\n'+s.url).join('\n'),'src');
+  }catch(e){
+    if(!bubble.textContent||/\.\.\.$/.test(bubble.textContent)||bubble.textContent==='')bubble.remove();
+    sm.textContent='Working (stopped early)';
+    add('err',e.message||String(e));
+  }
+}
+
+async function ask(text){
+  const mode=$('mode').value;
+  try{
+    if(mode==='research')await research(text);
+    else await plainAsk(text,mode==='quick');
+  }catch(e){add('err',e.message||String(e))}
+}
 $('form').onsubmit=async ev=>{ev.preventDefault();const t=$('in').value.trim();if(!t)return;$('in').value='';add('user',t);await ask(t)};
 
-// test every saved key with one tiny request each
+// ---------- test every saved key ----------
 async function testAll(){
+  Object.keys(cool).forEach(k=>delete cool[k]);Object.keys(scool).forEach(k=>delete scool[k]);
   meta('Testing every saved key. This uses one tiny request per service.');
   let any=false;
   for(const p of providers){
     if(!p.has())continue;any=true;
-    try{const t0=Date.now();await p.run([{role:'user',content:'Reply with the single word OK.'}],()=>{});meta('PASS  '+p.name+' (model), '+(Date.now()-t0)+' ms')}
+    try{const t0=Date.now();await p.run([{role:'user',content:'Reply with the single word OK.'}],()=>{});mark('m');meta('PASS  '+p.name+' (model), '+(Date.now()-t0)+' ms')}
     catch(e){add('err','FAIL  '+p.name+' (model)\n'+explain(p.name,e))}
   }
   for(const s of searchers){
     if(!LS(s.kk))continue;any=true;
-    try{const r=await s.run('test');meta('PASS  '+s.name+' (search), '+r.length+' results')}
+    try{const r=await s.run('test');mark('s',s.name);meta('PASS  '+s.name+' (search), '+r.length+' results')}
     catch(e){add('err','FAIL  '+s.name+' (search)\n'+explain(s.name,e))}
   }
   if(LS('kD')){any=true;meta('Diffbot key is saved but not connected to search yet.')}
@@ -267,7 +608,7 @@ async function testAll(){
 }
 $('test').onclick=()=>{saveAll();$('settings').style.display='none';testAll()};
 
-// microphone
+// ---------- microphone ----------
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,listening=false;
 $('mic').onclick=()=>{
@@ -281,8 +622,11 @@ $('mic').onclick=()=>{
   rec.start();
 };
 
-// first run
-if(!providers.some(p=>p.has()))add('bot','Open Settings and add at least one model key. Gemini is the first one I try.');
+// ---------- first run ----------
+let firstRun=null;
+function clearFirstRun(){if(firstRun&&providers.some(p=>p.has())){firstRun.remove();firstRun=null}}
+if(!providers.some(p=>p.has()))firstRun=add('bot','Open Settings and either paste your notepad under Import keys, or add at least one model key.');
+showUse();
 </script>
 </body>
 </html>
