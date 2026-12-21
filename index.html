@@ -68,6 +68,9 @@ button.round{width:46px;height:46px;border-radius:50%;border:none;background:var
 </details>
 
 <details open><summary>Search (tried in this order)</summary>
+<label>Search Worker address</label><input id="wU" placeholder="agentp.yourname.workers.dev">
+<label>Search Worker password</label><input id="wP" type="password">
+<p class="hint">Tavily, Exa and SerpApi go through your Worker, because they block calls made straight from a web page. Serper does not need it.</p>
 <label>Tavily key</label><input id="kT" type="password">
 <label>Exa key</label><input id="kE" type="password">
 <label>SerpApi key</label><input id="kP" type="password">
@@ -90,7 +93,7 @@ const $=id=>document.getElementById(id);
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const DEFAULTS={mG:'gemini-3.8-flash',mC:'gpt-oss-120b',mQ:'openai/gpt-oss-20b',mO:'openrouter/free',mF:'@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 sys:'Be direct and blunt. Do not flatter me. Disagree when I am wrong. Name your sources when you give researched information, and say clearly when you are unsure.'};
-const FIELDS=['kG','mG','kC','mC','kQ','mQ','kO','mO','kF','aF','mF','kT','kE','kP','kS','kD','sys'];
+const FIELDS=['kG','mG','kC','mC','kQ','mQ','kO','mO','kF','aF','mF','wU','wP','kT','kE','kP','kS','kD','sys'];
 function cfg(k){return LS(k)||DEFAULTS[k]||''}
 let history=[];
 const cool={},scool={};
@@ -104,7 +107,7 @@ function explain(name,e){
 
 // settings
 function saveAll(){FIELDS.forEach(k=>{try{localStorage.setItem(k,$(k).value.trim())}catch(e){}})}
-$('gear').onclick=()=>{FIELDS.forEach(k=>$(k).value=LS(k)||((k.charAt(0)==='k'||k==='aF')?'':(DEFAULTS[k]||'')));$('settings').style.display='flex'};
+$('gear').onclick=()=>{FIELDS.forEach(k=>$(k).value=LS(k)||((k.charAt(0)==='k'||k==='aF'||k==='wU'||k==='wP')?'':(DEFAULTS[k]||'')));$('settings').style.display='flex'};
 $('save').onclick=()=>{saveAll();$('settings').style.display='none'};
 $('srch').checked=LS('srchOn')==='1';
 $('srch').onchange=()=>{try{localStorage.setItem('srchOn',$('srch').checked?'1':'')}catch(e){}};
@@ -149,17 +152,29 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 // search providers. each returns a list of {title,url,text}, throws on failure
 async function chk(name,r){if(!r.ok){const e=new Error(name+' '+r.status+' '+(await r.text()).slice(0,120));e.status=r.status;throw e}}
+// Tavily, Exa and SerpApi are called through the user's Cloudflare Worker (they block direct calls from a web page)
+async function viaWorker(name,service,key,q){
+  const raw=LS('wU').replace(/\/+$/,'');
+  if(!raw)throw new Error(name+': no Search Worker address saved in Settings');
+  const url=/^https?:\/\//i.test(raw)?raw:'https://'+raw;
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Password':LS('wP')},body:JSON.stringify({service:service,key:key,query:q})});
+  if(r.status===401){
+    const t=await r.clone().text();
+    if(t.indexOf('wrong password')>=0)throw new Error('The Worker rejected the password. Check the Search Worker password in Settings.');
+  }
+  return r;
+}
 const searchers=[
  {name:'Tavily',kk:'kT',run:async q=>{
-   const r=await fetch('https://api.tavily.com/search',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+LS('kT')},body:JSON.stringify({query:q,max_results:6,search_depth:'basic'})});
+   const r=await viaWorker('Tavily','tavily',LS('kT'),q);
    await chk('Tavily',r);const j=await r.json();
    return (j.results||[]).map(x=>({title:x.title,url:x.url,text:x.content}))}},
  {name:'Exa',kk:'kE',run:async q=>{
-   const r=await fetch('https://api.exa.ai/search',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':LS('kE')},body:JSON.stringify({query:q,numResults:6,contents:{text:{maxCharacters:1200}}})});
+   const r=await viaWorker('Exa','exa',LS('kE'),q);
    await chk('Exa',r);const j=await r.json();
    return (j.results||[]).map(x=>({title:x.title,url:x.url,text:x.text}))}},
  {name:'SerpApi',kk:'kP',run:async q=>{
-   const r=await fetch('https://serpapi.com/search.json?engine=google&num=6&q='+encodeURIComponent(q)+'&api_key='+encodeURIComponent(LS('kP')));
+   const r=await viaWorker('SerpApi','serpapi',LS('kP'),q);
    await chk('SerpApi',r);const j=await r.json();
    return (j.organic_results||[]).map(x=>({title:x.title,url:x.link,text:x.snippet}))}},
  {name:'Serper',kk:'kS',run:async q=>{
